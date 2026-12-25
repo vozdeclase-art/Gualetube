@@ -24,6 +24,7 @@ let isPlaying = false;
 let toastTimer = null;
 let searchTimer = null;
 let searchToken = 0;
+let dragIndex = null;
 let pendingPlaylistAdd = false;
 
 function defaultState() {
@@ -1276,6 +1277,8 @@ function renderQueueUI() {
 
   if (!mini) return;
 
+  document.body.classList.toggle('has-player', Boolean(current));
+
   if (!current) {
     mini.classList.add('hidden');
   } else {
@@ -1337,6 +1340,131 @@ function renderQueueModal() {
     row.append(play, remove);
     box.append(row);
   });
+}
+
+function openPlaylistPanel() {
+  renderPlaylistPanel();
+  openModal('playlistPanel');
+}
+
+function renderPlaylistPanel() {
+  const box = document.getElementById('playlistTrackList');
+  const empty = document.getElementById('playlistEmpty');
+  const saveButton = document.getElementById('savePlaylistBtn');
+  if (!box) return;
+
+  box.replaceChildren();
+
+  if (playContext.queue.length === 0) {
+    if (empty) empty.classList.remove('hidden');
+    if (saveButton) saveButton.disabled = true;
+    return;
+  }
+
+  if (empty) empty.classList.add('hidden');
+  if (saveButton) saveButton.disabled = false;
+
+  playContext.queue.forEach((id, index) => {
+    const video = state.videos.find((item) => item.id === id);
+    if (!video) return;
+
+    const row = document.createElement('div');
+    row.className = 'queue-item playlist-track';
+    row.draggable = true;
+    row.dataset.index = String(index);
+    row.setAttribute('aria-label', `Reordenar ${video.title}`);
+
+    const handle = document.createElement('span');
+    handle.className = 'drag-handle';
+    handle.setAttribute('aria-hidden', 'true');
+    handle.textContent = '⠿';
+
+    const content = document.createElement('div');
+    content.className = 'queue-play';
+    content.innerHTML = '<img alt=""><div><strong class="queue-title"></strong><span class="queue-meta"></span></div>';
+    content.querySelector('img').src = safeThumb(video.thumbnail, video.id);
+    content.querySelector('.queue-title').textContent = video.title;
+    content.querySelector('.queue-meta').textContent = index === playContext.index
+      ? (isPlaying ? 'Sonando' : 'Actual')
+      : 'Siguiente';
+
+    row.addEventListener('click', () => {
+      closeModal('playlistPanel');
+      playQueueItem(index, { autoplay: true });
+    });
+
+    row.addEventListener('dragstart', (event) => {
+      dragIndex = index;
+      row.classList.add('dragging');
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(index));
+    });
+    row.addEventListener('dragend', () => {
+      dragIndex = null;
+      row.classList.remove('dragging');
+    });
+    row.addEventListener('dragover', (event) => {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      row.classList.add('drag-over');
+    });
+    row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
+    row.addEventListener('drop', (event) => {
+      event.preventDefault();
+      row.classList.remove('drag-over');
+      const to = Number(row.dataset.index);
+      if (dragIndex !== null) reorderQueue(dragIndex, to);
+      dragIndex = null;
+    });
+
+    row.append(handle, content);
+    box.append(row);
+  });
+}
+
+function reorderQueue(from, to) {
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return;
+  if (from === to) return;
+  if (from < 0 || from >= playContext.queue.length) return;
+  if (to < 0 || to >= playContext.queue.length) return;
+
+  const [item] = playContext.queue.splice(from, 1);
+  playContext.queue.splice(to, 0, item);
+
+  if (from < playContext.index && to >= playContext.index) playContext.index -= 1;
+  else if (from > playContext.index && to <= playContext.index) playContext.index += 1;
+  else if (from === playContext.index) playContext.index = to;
+
+  renderQueueUI();
+  renderPlaylistPanel();
+  toast('Orden actualizado.');
+}
+
+function savePlaylist() {
+  const ids = playContext.queue.filter((id) => state.videos.some((video) => video.id === id));
+  if (ids.length === 0) {
+    toast('La lista está vacía.');
+    return;
+  }
+
+  let playlist = state.playlists.find((item) => item.name === 'Mi lista');
+  if (playlist) {
+    playlist.videoIds = ids;
+    playlist.updatedAt = Date.now();
+  } else {
+    playlist = {
+      id: uid(),
+      name: 'Mi lista',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      videoIds: ids
+    };
+    state.playlists.unshift(playlist);
+  }
+
+  saveState();
+  render();
+  toast('Lista guardada.');
 }
 
 function removeQueueItem(globalIndex) {
@@ -1678,6 +1806,8 @@ function init() {
   document.getElementById('miniPlayPause').addEventListener('click', togglePlay);
   document.getElementById('miniPrev').addEventListener('click', playPrev);
   document.getElementById('miniNext').addEventListener('click', playNext);
+  document.getElementById('miniMenuBtn').addEventListener('click', openPlaylistPanel);
+  document.getElementById('savePlaylistBtn').addEventListener('click', savePlaylist);
   document.getElementById('queueBtn').addEventListener('click', () => {
     renderQueueModal();
     openModal('queueModal');
@@ -1700,7 +1830,7 @@ function init() {
     button.addEventListener('click', () => switchView(button.dataset.view));
   });
 
-  document.getElementById('menuBtn').addEventListener('click', toggleSidebar);
+  document.getElementById('menuBtn').addEventListener('click', openPlaylistPanel);
   document.getElementById('scrim').addEventListener('click', closeSidebar);
 
   document.getElementById('confirmAdd').addEventListener('click', handleAdd);
