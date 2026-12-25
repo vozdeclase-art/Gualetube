@@ -763,6 +763,13 @@ a {
   white-space: pre-line;
 }
 
+.hint {
+  max-width: 900px;
+  margin: 10px 0 0;
+  color: #7f7f7f;
+  font-size: 12.5px;
+}
+
 .up-next {
   margin-top: 30px;
   padding-top: 8px;
@@ -1205,6 +1212,12 @@ select.text-input {
   }
 }
 
+@media (hover: none) {
+  .pl-tools {
+    opacity: 1;
+  }
+}
+
 @media (max-width: 640px) {
   .topbar {
     height: 56px;
@@ -1289,6 +1302,12 @@ select.text-input {
 
   .now-playing img {
     width: 80px;
+  }
+}
+
+@media (max-width: 420px) {
+  .logo-text {
+    display: none;
   }
 }
 
