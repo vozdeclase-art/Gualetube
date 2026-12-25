@@ -13,7 +13,6 @@ let playContext = { queue: [], index: 0, playlistId: null };
 let currentVideoId = null;
 let wasPlayingBeforeHide = false;
 let playerEnded = false;
-let bgKeepAlive = null;
 let toastTimer = null;
 let pendingPlaylistAdd = false;
 
@@ -904,46 +903,19 @@ function toggleShuffle() {
   toast(state.settings.shuffle ? 'Aleatorio activado.' : 'Aleatorio desactivado.');
 }
 
-function startBgKeepAlive() {
-  stopBgKeepAlive();
-  if (!state.settings.background) return;
-  bgKeepAlive = setInterval(() => {
-    if (!document.hidden || !playerReady || !player || playerEnded) return;
-    const value = player.getPlayerState();
-    if (value !== YT.PlayerState.PLAYING && value !== YT.PlayerState.BUFFERING) {
-      try {
-        player.playVideo();
-      } catch (error) {
-        // Ignorar; el navegador puede estar suspendiendo la pestaña.
-      }
-    }
-  }, 8000);
-}
-
-function stopBgKeepAlive() {
-  if (bgKeepAlive) {
-    clearInterval(bgKeepAlive);
-    bgKeepAlive = null;
-  }
-}
-
 function handleVisibility() {
   if (document.hidden) {
     if (playerReady && player) {
       wasPlayingBeforeHide = player.getPlayerState() === YT.PlayerState.PLAYING;
-      if (state.settings.background) {
-        setMediaPlaying(true);
-        updateBgStatus('Pestaña oculta: no pausé la reproducción.');
-        if (wasPlayingBeforeHide) startBgKeepAlive();
-      } else {
-        stopBgKeepAlive();
-        updateBgStatus('Modo fondo desactivado.');
-      }
+      updateBgStatus(
+        state.settings.background
+          ? 'Pestaña oculta: no pauso la reproducción; el navegador decide.'
+          : 'Pestaña oculta: reanudación al volver desactivada.'
+      );
     } else {
       updateBgStatus('Cargando reproductor...');
     }
   } else {
-    stopBgKeepAlive();
     if (
       wasPlayingBeforeHide &&
       playerReady &&
@@ -959,7 +931,7 @@ function handleVisibility() {
     }
     wasPlayingBeforeHide = false;
     if (state.settings.background) {
-      updateBgStatus('Activo: se intentará mantener la reproducción.');
+      updateBgStatus('Activo: reanudo la reproducción al volver.');
     }
   }
 }
@@ -1285,7 +1257,7 @@ function init() {
   bgToggle.checked = state.settings.background;
   updateBgStatus(
     state.settings.background
-      ? 'Activo: se intentará mantener la reproducción.'
+      ? 'Activo: reanudo la reproducción al volver.'
       : 'Desactivado.'
   );
 
