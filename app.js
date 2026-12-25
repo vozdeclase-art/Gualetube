@@ -20,6 +20,7 @@ let playContext = { queue: [], index: 0, playlistId: null };
 let currentVideoId = null;
 let wasPlayingBeforeHide = false;
 let playerEnded = false;
+let isPlaying = false;
 let toastTimer = null;
 let searchTimer = null;
 let searchToken = 0;
@@ -537,7 +538,7 @@ function updatePlayButton(playing) {
 
 function showPlayer() {
   const host = document.getElementById('player');
-  const fallback = document.getElementById('playerFallback');
+  const fallback = document.getElementById('miniFallback');
   if (host) host.classList.remove('hidden');
   if (fallback) fallback.classList.add('hidden');
 }
@@ -551,14 +552,17 @@ function onPlayerError(event) {
     150: 'Este video no permite reproducción incrustada.'
   };
   const message = messages[code] || 'No se pudo cargar este video.';
-  const text = document.getElementById('fallbackText');
-  const fallback = document.getElementById('playerFallback');
-  if (text) text.textContent = message;
-  if (fallback) fallback.classList.remove('hidden');
+  const fallback = document.getElementById('miniFallback');
+  if (fallback) {
+    fallback.textContent = message;
+    fallback.classList.remove('hidden');
+  }
   const host = document.getElementById('player');
   if (host) host.classList.add('hidden');
   updatePlayButton(false);
   setMediaPlaying(false);
+  isPlaying = false;
+  renderQueueUI();
   toast(message);
 }
 
@@ -585,12 +589,17 @@ function onPlayerReady() {
 function onPlayerStateChange(event) {
   const value = event.data;
   if (value === YT.PlayerState.PLAYING) {
+    isPlaying = true;
     updatePlayButton(true);
     setMediaPlaying(true);
+    renderQueueUI();
   } else if (value === YT.PlayerState.PAUSED) {
+    isPlaying = false;
     updatePlayButton(false);
     setMediaPlaying(false);
+    renderQueueUI();
   } else if (value === YT.PlayerState.ENDED) {
+    isPlaying = false;
     handleEnded();
   }
 }
@@ -611,10 +620,11 @@ function loadYouTubeAPI() {
     script.src = 'https://www.youtube.com/iframe_api';
     script.async = true;
     script.onerror = () => {
-      const fallback = document.getElementById('playerFallback');
-      const text = document.getElementById('fallbackText');
-      if (text) text.textContent = 'No pude cargar el reproductor de YouTube. Revisá la conexión.';
-      if (fallback) fallback.classList.remove('hidden');
+      const fallback = document.getElementById('miniFallback');
+      if (fallback) {
+        fallback.textContent = 'No pude cargar el reproductor de YouTube. Revisá la conexión.';
+        fallback.classList.remove('hidden');
+      }
       resolve();
     };
     document.head.appendChild(script);
@@ -765,7 +775,9 @@ function playQueueItem(index, { autoplay = true } = {}) {
     playlistId: playContext.playlistId,
     index
   };
+  currentVideoId = id;
   saveState();
+  renderQueueUI();
   loadVideo(id, { autoplay });
 }
 
@@ -856,8 +868,15 @@ function playPrev() {
 function togglePlay() {
   if (!playerReady || !player) return;
   const value = player.getPlayerState();
-  if (value === YT.PlayerState.PLAYING) player.pauseVideo();
-  else player.playVideo();
+  if (value === YT.PlayerState.PLAYING) {
+    player.pauseVideo();
+    isPlaying = false;
+    renderQueueUI();
+  } else {
+    player.playVideo();
+    isPlaying = true;
+    renderQueueUI();
+  }
 }
 
 function handleEnded() {
@@ -879,7 +898,8 @@ function handleEnded() {
     playerEnded = true;
     updatePlayButton(false);
     setMediaPlaying(false);
-    toast('Fin de la lista.');
+    renderQueueUI();
+    toast('Fin de la cola.');
   }
 }
 
@@ -1149,29 +1169,44 @@ async function fetchInvidiousPage(instance, query, page) {
   throw lastError || new Error('No se pudo buscar');
 }
 
+async function searchYouTubePage(query, page) {
+  const errors = [];
+
+  for (const instance of INVIDIOUS_INSTANCES) {
+    try {
+      const videos = await fetchInvidiousPage(instance, query, page);
+      if (videos.length) return videos;
+    } catch (error) {
+      errors.push(error.message);
+    }
+  }
+
+  throw new Error(errors[0] || 'No se pudo buscar');
+}
+
+function mergeSearchResults(firstPage, secondPage) {
+  const seen = new Set();
+  const videos = [];
+  for (const video of [...firstPage, ...secondPage]) {
+    if (seen.has(video.id)) continue;
+    seen.add(video.id);
+    videos.push(video);
+    if (videos.length === 20) break;
+  }
+  return videos;
+}
+
 async function searchYouTube(query) {
   const errors = [];
 
   for (const instance of INVIDIOUS_INSTANCES) {
     try {
-      const firstPage = await fetchInvidiousPage(instance, query, 1);
-      const seen = new Set(firstPage.map((video) => video.id));
-      const videos = [...firstPage];
+      const [firstPage, secondPage] = await Promise.all([
+        fetchInvidiousPage(instance, query, 1),
+        fetchInvidiousPage(instance, query, 2).catch(() => [])
+      ]);
 
-      if (videos.length < 20) {
-        try {
-          const secondPage = await fetchInvidiousPage(instance, query, 2);
-          for (const video of secondPage) {
-            if (seen.has(video.id)) continue;
-            seen.add(video.id);
-            videos.push(video);
-            if (videos.length === 20) break;
-          }
-        } catch (error) {
-          // La segunda página es opcional para completar los 20.
-        }
-      }
-
+      const videos = mergeSearchResults(firstPage, secondPage);
       if (videos.length) return videos.slice(0, 20);
     } catch (error) {
       errors.push(error.message);
@@ -1227,6 +1262,128 @@ function showSearchEmpty(title, copy, canRetry) {
   status.classList.remove('error');
 }
 
+function showSearchIdle() {
+  switchView('search');
+  document.getElementById('searchTitle').textContent = 'Buscar';
+  document.getElementById('searchQueryLabel').textContent = '';
+  showSearchEmpty('Busca algo', 'Escribí un nombre de video y aparecen resultados.', false);
+  renderQueueUI();
+}
+
+function renderQueueUI() {
+  const mini = document.getElementById('miniPlayer');
+  const current = currentVideoId ? state.videos.find((video) => video.id === currentVideoId) : null;
+
+  if (!mini) return;
+
+  if (!current) {
+    mini.classList.add('hidden');
+  } else {
+    mini.classList.remove('hidden');
+    document.getElementById('miniTitle').textContent = current.title;
+    document.getElementById('miniMeta').textContent = isPlaying ? 'Sonando' : (playerReady ? 'Pausado' : 'Cargando...');
+    const playButton = document.getElementById('miniPlayPause');
+    playButton.innerHTML = isPlaying ? ICON_PAUSE : ICON_PLAY;
+    playButton.setAttribute('aria-label', isPlaying ? 'Pausar' : 'Reproducir');
+
+    const upcoming = playContext.queue.slice(playContext.index + 1);
+    document.getElementById('queueCount').textContent = String(upcoming.length);
+    document.getElementById('searchHint').textContent = isPlaying
+      ? 'Sonando: tocá un resultado para agregar a la cola.'
+      : 'Tocá un resultado para reproducir.';
+  }
+
+  const queueModal = document.getElementById('queueModal');
+  if (queueModal && !queueModal.classList.contains('hidden')) renderQueueModal();
+}
+
+function renderQueueModal() {
+  const box = document.getElementById('queueList');
+  if (!box) return;
+  box.replaceChildren();
+
+  const upcoming = playContext.queue.slice(playContext.index + 1);
+  if (upcoming.length === 0) {
+    box.innerHTML = '<p class="side-empty">La cola está vacía.</p>';
+    return;
+  }
+
+  upcoming.forEach((id, offset) => {
+    const globalIndex = playContext.index + 1 + offset;
+    const video = state.videos.find((item) => item.id === id);
+    if (!video) return;
+
+    const row = document.createElement('div');
+    row.className = 'queue-item';
+
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.className = 'queue-play';
+    play.innerHTML = '<img alt=""><div><strong class="queue-title"></strong><span class="queue-meta">Siguiente</span></div>';
+    play.querySelector('img').src = safeThumb(video.thumbnail, video.id);
+    play.querySelector('.queue-title').textContent = video.title;
+    play.addEventListener('click', () => {
+      closeModal('queueModal');
+      playQueueItem(globalIndex, { autoplay: true });
+    });
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'icon-btn queue-remove';
+    remove.setAttribute('aria-label', 'Quitar de la cola');
+    remove.textContent = '×';
+    remove.addEventListener('click', () => removeQueueItem(globalIndex));
+
+    row.append(play, remove);
+    box.append(row);
+  });
+}
+
+function removeQueueItem(globalIndex) {
+  if (globalIndex <= playContext.index) return;
+  playContext.queue.splice(globalIndex, 1);
+  if (playContext.index > globalIndex) playContext.index -= 1;
+  renderQueueUI();
+  toast('Quitado de la cola.');
+}
+
+function clearQueue() {
+  if (currentVideoId) {
+    playContext.queue = [currentVideoId];
+    playContext.index = 0;
+  } else {
+    playContext.queue = [];
+    playContext.index = 0;
+  }
+  renderQueueUI();
+  toast('Cola vaciada.');
+}
+
+function startPlayback(id) {
+  if (!state.videos.some((video) => video.id === id)) return;
+  playContext = { queue: [id], index: 0, playlistId: null };
+  state.current = { videoId: id, playlistId: null, index: 0 };
+  currentVideoId = id;
+  saveState();
+  renderQueueUI();
+  loadVideo(id, { autoplay: true });
+}
+
+function addToQueue(id) {
+  if (!id) return;
+  if (id === currentVideoId) {
+    toast('Ese video ya está sonando.');
+    return;
+  }
+  if (playContext.queue.includes(id)) {
+    toast('Ese video ya está en la cola.');
+    return;
+  }
+  playContext.queue.push(id);
+  renderQueueUI();
+  toast('Agregado a la cola.');
+}
+
 function playSearchResult(result) {
   const existing = state.videos.find((video) => video.id === result.id);
 
@@ -1248,15 +1405,17 @@ function playSearchResult(result) {
     saveState();
   }
 
-  render();
-  openVideo(result.id);
-  toast(existing ? 'Abriendo video.' : 'Agregado a tu biblioteca.');
+  if (isPlaying && currentVideoId) {
+    addToQueue(result.id);
+  } else {
+    startPlayback(result.id);
+  }
 }
 
 async function runSearch(rawQuery) {
   const query = rawQuery.trim();
   if (!query) {
-    switchView('home');
+    showSearchIdle();
     return;
   }
 
@@ -1272,13 +1431,25 @@ async function runSearch(rawQuery) {
   document.getElementById('retrySearchBtn').classList.add('hidden');
 
   try {
-    const results = await searchYouTube(query);
+    const firstPage = await searchYouTubePage(query, 1);
     if (token !== searchToken) return;
-    if (!results.length) {
+
+    if (!firstPage.length) {
       showSearchEmpty('Sin resultados', 'Probá con otro término.', false);
       return;
     }
-    renderSearchResults(results);
+
+    renderSearchResults(firstPage);
+
+    if (firstPage.length < 20 && token === searchToken) {
+      searchYouTubePage(query, 2)
+        .then((secondPage) => {
+          if (token !== searchToken) return;
+          const merged = mergeSearchResults(firstPage, secondPage);
+          if (merged.length > firstPage.length) renderSearchResults(merged);
+        })
+        .catch(() => {});
+    }
   } catch (error) {
     if (token !== searchToken) return;
     showSearchEmpty('No pude buscar', 'El servicio de búsqueda no respondió. Probá otra vez.', true);
@@ -1487,6 +1658,8 @@ function init() {
   );
 
   render();
+  switchView('search');
+  renderQueueUI();
 
   document.getElementById('homeBtn').addEventListener('click', () => switchView('home'));
   document.getElementById('addBtn').addEventListener('click', openAddModal);
@@ -1495,12 +1668,21 @@ function init() {
     const value = document.getElementById('searchInput').value.trim();
     clearTimeout(searchTimer);
     if (!value) {
-      switchView('home');
+      showSearchIdle();
       return;
     }
     if (value.length < 2) return;
     searchTimer = setTimeout(() => runSearch(value), 400);
   });
+
+  document.getElementById('miniPlayPause').addEventListener('click', togglePlay);
+  document.getElementById('miniPrev').addEventListener('click', playPrev);
+  document.getElementById('miniNext').addEventListener('click', playNext);
+  document.getElementById('queueBtn').addEventListener('click', () => {
+    renderQueueModal();
+    openModal('queueModal');
+  });
+  document.getElementById('clearQueueBtn').addEventListener('click', clearQueue);
 
   document.getElementById('searchInput').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
