@@ -1267,6 +1267,14 @@ select.text-input {
   font-size: 13px;
 }
 
+#homeBtn {
+  display: none !important;
+}
+
+#view-search .page-head {
+  display: none !important;
+}
+
 .mini-player {
   position: fixed;
   top: 0;
