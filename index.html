@@ -15,14 +15,11 @@
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
 
-      <button id="homeBtn" class="logo" type="button" aria-label="Gualetube, Inicio">
-        <span class="logo-mark" aria-hidden="true">▶</span>
-        <span class="logo-text">Gualetube</span>
-      </button>
+      <button id="homeBtn" class="logo" type="button" aria-label="Gualetube"></button>
 
       <div class="search">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="searchInput" type="search" placeholder="Buscar videos de YouTube" autocomplete="off" aria-label="Buscar videos de YouTube" />
+        <input id="searchInput" type="search" placeholder="Ponés un nombre de video" autocomplete="off" aria-label="Nombre de video" />
       </div>
 
       <button id="addBtn" class="btn btn-primary btn-add" type="button">
@@ -110,19 +107,19 @@
         <section id="view-search" class="view">
           <div class="page-head">
             <div>
-              <p class="eyebrow">Búsqueda</p>
-              <h1 id="searchTitle">Buscar</h1>
+              <p class="eyebrow"></p>
+              <h1 id="searchTitle">Videos</h1>
               <p id="searchQueryLabel" class="muted"></p>
             </div>
             <span id="searchCount" class="pill"></span>
           </div>
-          <div id="searchHint" class="search-hint">Tocá un resultado para reproducir.</div>
+          <div id="searchHint" class="search-hint">Tocá para reproducir.</div>
           <div id="searchStatus" class="search-status" role="status" aria-live="polite"></div>
           <div id="searchGrid" class="video-grid"></div>
           <div id="searchEmpty" class="empty">
-            <strong id="searchEmptyTitle">Busca algo</strong>
-            <p id="searchEmptyText">Escribí un nombre de video y aparecen resultados.</p>
-            <button id="retrySearchBtn" class="btn btn-primary hidden" type="button">Reintentar búsqueda</button>
+            <strong id="searchEmptyTitle">Escribí un nombre</strong>
+            <p id="searchEmptyText">Escribí un nombre de video.</p>
+            <button id="retrySearchBtn" class="btn btn-primary hidden" type="button">Reintentar</button>
           </div>
         </section>
 
