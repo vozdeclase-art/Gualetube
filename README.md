@@ -15,16 +15,15 @@ No hay cuenta, servidor ni base de datos. La información vive en `localStorage`
 
 ## Pantalla apagada
 
-Lo máximo que se puede hacer desde una web es:
+Una web no puede forzar que un video de YouTube siga sonando con la pantalla bloqueada. Chrome/Android y Safari/iOS pueden suspender o descartar la pestaña, y el reproductor de YouTube no ofrece un background playback garantizado para webs; además, las políticas de la API de YouTube no permiten construir un reproductor de fondo.
 
-- no pausar la reproducción cuando la pestaña se oculta;
-- mantener activa la Media Session (controles de play/pausa/siguiente en el equipo);
-- intentar retomar la reproducción si el navegador la pausó al ir a segundo plano;
-- volver a reproducir al volver a la pestaña.
+Lo que hace Gualetube:
 
-Aun así, **no hay una garantía**: Chrome/Android y Safari/iOS pueden suspender o descartar la pestaña, y el reproductor de YouTube no expone un modo de background playback garantizado para webs. En iPhone suele ser el caso más estricto. Si el video se pausa, volvé a la pestaña: el intento es reanudarlo. Si el navegador descartó la pestaña, puede hacer falta volver a entrar y tocar play.
+- no pausa la reproducción cuando ocultás la pestaña (la decisión la toma el navegador);
+- si el navegador pausó el video y volvés a la pestaña, lo reanuda;
+- mantiene los controles de play/pausa/siguiente con Media Session cuando la reproducción está visible.
 
-Esto es una web, no una app nativa. Para reproducción garantizada con pantalla bloqueada hace falta una app nativa (o la app oficial de YouTube con su respectivo plan).
+No hay truco ni app nativa. Si necesitás reproducción garantizada con pantalla bloqueada, usá la app oficial de YouTube (según plan) o una app nativa. No prometemos lo que la web no puede cumplir.
 
 ## Despliegue en GitHub Pages
 
