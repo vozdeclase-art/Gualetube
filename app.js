@@ -24,7 +24,8 @@ let isPlaying = false;
 let toastTimer = null;
 let searchTimer = null;
 let searchToken = 0;
-let dragIndex = null;
+let dragState = null;
+let suppressRowClick = false;
 let pendingPlaylistAdd = false;
 
 function defaultState() {
@@ -1347,6 +1348,65 @@ function openPlaylistPanel() {
   openModal('playlistPanel');
 }
 
+function beginRowDrag(event, from, row) {
+  dragState = {
+    pointerId: event.pointerId,
+    from,
+    startX: event.clientX,
+    startY: event.clientY,
+    row,
+    active: false,
+    target: null
+  };
+  window.addEventListener('pointermove', moveRowDrag);
+  window.addEventListener('pointerup', endRowDrag);
+  window.addEventListener('pointercancel', endRowDrag);
+}
+
+function moveRowDrag(event) {
+  if (!dragState || event.pointerId !== dragState.pointerId) return;
+
+  if (!dragState.active) {
+    const distance = Math.hypot(event.clientX - dragState.startX, event.clientY - dragState.startY);
+    if (distance < 6) return;
+    dragState.active = true;
+    dragState.row.classList.add('dragging');
+  }
+
+  const element = document.elementFromPoint(event.clientX, event.clientY);
+  const track = element && element.closest ? element.closest('.playlist-track') : null;
+
+  if (track && track !== dragState.row) {
+    if (dragState.target && dragState.target !== track) dragState.target.classList.remove('drag-over');
+    dragState.target = track;
+    track.classList.add('drag-over');
+  } else if (dragState.target && dragState.target !== track) {
+    dragState.target.classList.remove('drag-over');
+    dragState.target = null;
+  }
+}
+
+function endRowDrag(event) {
+  if (!dragState) return;
+  if (event.pointerId !== undefined && event.pointerId !== dragState.pointerId) return;
+
+  window.removeEventListener('pointermove', moveRowDrag);
+  window.removeEventListener('pointerup', endRowDrag);
+  window.removeEventListener('pointercancel', endRowDrag);
+
+  const { active, from, target, row } = dragState;
+  row.classList.remove('dragging');
+  if (target) target.classList.remove('drag-over');
+
+  if (active) {
+    suppressRowClick = true;
+    setTimeout(() => { suppressRowClick = false; }, 50);
+    reorderQueue(from, target ? Number(target.dataset.index) : from);
+  }
+
+  dragState = null;
+}
+
 function renderPlaylistPanel() {
   const box = document.getElementById('playlistTrackList');
   const empty = document.getElementById('playlistEmpty');
@@ -1370,7 +1430,6 @@ function renderPlaylistPanel() {
 
     const row = document.createElement('div');
     row.className = 'queue-item playlist-track';
-    row.draggable = true;
     row.dataset.index = String(index);
     row.setAttribute('aria-label', `Reordenar ${video.title}`);
 
@@ -1389,32 +1448,14 @@ function renderPlaylistPanel() {
       : 'Siguiente';
 
     row.addEventListener('click', () => {
+      if (suppressRowClick) return;
       closeModal('playlistPanel');
       playQueueItem(index, { autoplay: true });
     });
 
-    row.addEventListener('dragstart', (event) => {
-      dragIndex = index;
-      row.classList.add('dragging');
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', String(index));
-    });
-    row.addEventListener('dragend', () => {
-      dragIndex = null;
-      row.classList.remove('dragging');
-    });
-    row.addEventListener('dragover', (event) => {
-      event.preventDefault();
-      event.dataTransfer.dropEffect = 'move';
-      row.classList.add('drag-over');
-    });
-    row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
-    row.addEventListener('drop', (event) => {
-      event.preventDefault();
-      row.classList.remove('drag-over');
-      const to = Number(row.dataset.index);
-      if (dragIndex !== null) reorderQueue(dragIndex, to);
-      dragIndex = null;
+    row.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      beginRowDrag(event, index, row);
     });
 
     row.append(handle, content);
