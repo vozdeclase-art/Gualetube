@@ -1,6 +1,13 @@
 'use strict';
 
 const LS_KEY = 'gualetube.v1';
+const ALLORIGINS_PROXY = 'https://api.allorigins.win/raw?url=';
+const INVIDIOUS_INSTANCES = [
+  'https://invidious.materialio.us',
+  'https://invidious.nerdvpn.de',
+  'https://invidious.f5.si',
+  'https://inv.nadeko.net'
+];
 const ICON_PLAY = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
 const ICON_PAUSE = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
 
@@ -14,6 +21,8 @@ let currentVideoId = null;
 let wasPlayingBeforeHide = false;
 let playerEnded = false;
 let toastTimer = null;
+let searchTimer = null;
+let searchToken = 0;
 let pendingPlaylistAdd = false;
 
 function defaultState() {
@@ -98,6 +107,7 @@ function normalizeState(raw) {
             title: String(video.title || `Video ${id}`).slice(0, 300),
             uploader: String(video.uploader || 'YouTube').slice(0, 200),
             thumbnail: safeThumb(video.thumbnail, id),
+            duration: Number(video.duration) || 0,
             addedAt: Number(video.addedAt) || Date.now()
           };
         })
@@ -179,17 +189,6 @@ function closeModal(id) {
   if (modal) modal.classList.add('hidden');
 }
 
-function getFilteredVideos() {
-  const query = document.getElementById('searchInput').value.trim().toLowerCase();
-  if (!query) return state.videos.slice();
-  return state.videos.filter((video) => {
-    return (
-      video.title.toLowerCase().includes(query) ||
-      video.uploader.toLowerCase().includes(query)
-    );
-  });
-}
-
 function makeCard(video) {
   const card = document.createElement('button');
   card.type = 'button';
@@ -214,7 +213,7 @@ function makeCard(video) {
 function renderHome() {
   const grid = document.getElementById('videoGrid');
   if (!grid) return;
-  const videos = getFilteredVideos();
+  const videos = state.videos.slice();
   grid.replaceChildren(...videos.map(makeCard));
 
   const empty = document.getElementById('emptyState');
@@ -224,17 +223,12 @@ function renderHome() {
   }
 
   if (!empty) return;
-  if (videos.length === 0) {
+  if (state.videos.length === 0) {
     empty.classList.remove('hidden');
     const strong = empty.querySelector('strong');
     const copy = empty.querySelector('p');
-    if (state.videos.length === 0) {
-      strong.textContent = 'Tu biblioteca está vacía';
-      copy.textContent = 'Pegá un enlace de YouTube (watch, youtu.be o Shorts) y agregalo.';
-    } else {
-      strong.textContent = 'Sin resultados';
-      copy.textContent = 'Probá con otro término de búsqueda.';
-    }
+    strong.textContent = 'Tu biblioteca está vacía';
+    copy.textContent = 'Buscá videos de YouTube o agregá el primero por enlace.';
   } else {
     empty.classList.add('hidden');
   }
@@ -243,7 +237,7 @@ function renderHome() {
 function renderLibrary() {
   const grid = document.getElementById('libraryGrid');
   if (!grid) return;
-  grid.replaceChildren(...getFilteredVideos().map(makeCard));
+  grid.replaceChildren(...state.videos.map(makeCard));
 }
 
 function renderPlaylistList() {
@@ -1015,6 +1009,7 @@ async function addVideo(raw, playlistId = '') {
       title: meta.title || `Video ${id}`,
       uploader: meta.uploader || 'YouTube',
       thumbnail: meta.thumbnail || defaultThumb(id),
+      duration: 0,
       addedAt: Date.now()
     });
   }
@@ -1060,6 +1055,191 @@ async function fetchVideoMeta(id) {
     };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+function fmtDuration(totalSeconds) {
+  const seconds = Number(totalSeconds);
+  if (!Number.isFinite(seconds) || seconds <= 0) return '';
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const secs = Math.floor(seconds % 60);
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${minutes}:${String(secs).padStart(2, '0')}`;
+}
+
+async function fetchJson(url, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs || 12000);
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' }
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const text = await response.text();
+    try {
+      return JSON.parse(text);
+    } catch (error) {
+      throw new Error('La respuesta no era JSON');
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function normalizeInvidiousResult(item) {
+  const id = item.videoId;
+  return {
+    id,
+    title: item.title || `Video ${id}`,
+    uploader: item.author || 'YouTube',
+    thumbnail: safeThumb(item.thumbnail || '', id),
+    duration: Number(item.lengthSeconds || item.length || 0)
+  };
+}
+
+async function searchYouTube(query) {
+  const errors = [];
+
+  for (const instance of INVIDIOUS_INSTANCES) {
+    const endpoint = `${instance}/api/v1/search?q=${encodeURIComponent(query)}&page=1`;
+    const urls = [
+      `${ALLORIGINS_PROXY}${encodeURIComponent(endpoint)}`,
+      endpoint
+    ];
+
+    for (const url of urls) {
+      try {
+        const data = await fetchJson(url, 12000);
+        const raw = Array.isArray(data) ? data : data.items || data.results || [];
+        const seen = new Set();
+        const videos = [];
+
+        for (const item of raw) {
+          if (!item || item.type !== 'video' || !item.videoId || seen.has(item.videoId)) {
+            continue;
+          }
+          seen.add(item.videoId);
+          videos.push(normalizeInvidiousResult(item));
+          if (videos.length === 20) break;
+        }
+
+        if (videos.length) return videos;
+      } catch (error) {
+        errors.push(error.message);
+      }
+    }
+  }
+
+  throw new Error(errors[0] || 'No se pudo buscar');
+}
+
+function makeSearchResultCard(result) {
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'card result-card';
+  card.dataset.id = result.id;
+  card.innerHTML = `
+    <div class="thumb">
+      <img src="${safeThumb(result.thumbnail, result.id)}" alt="" loading="lazy" referrerpolicy="no-referrer" />
+      <span class="card-play" aria-hidden="true">▶</span>
+      ${result.duration ? `<span class="card-duration">${fmtDuration(result.duration)}</span>` : ''}
+    </div>
+    <div class="card-body">
+      <div class="card-title"></div>
+      <div class="card-meta"></div>
+    </div>
+  `;
+  card.querySelector('.card-title').textContent = result.title;
+  card.querySelector('.card-meta').textContent = result.uploader;
+  card.addEventListener('click', () => playSearchResult(result));
+  return card;
+}
+
+function renderSearchResults(results) {
+  const grid = document.getElementById('searchGrid');
+  if (!grid) return;
+  grid.replaceChildren(...results.map(makeSearchResultCard));
+  document.getElementById('searchCount').textContent =
+    `${results.length} ${results.length === 1 ? 'resultado' : 'resultados'}`;
+  document.getElementById('searchStatus').textContent = '';
+  document.getElementById('searchStatus').classList.remove('error');
+  document.getElementById('searchEmpty').classList.add('hidden');
+  document.getElementById('retrySearchBtn').classList.add('hidden');
+}
+
+function showSearchEmpty(title, copy, canRetry) {
+  document.getElementById('searchEmptyTitle').textContent = title;
+  document.getElementById('searchEmptyText').textContent = copy;
+  document.getElementById('retrySearchBtn').classList.toggle('hidden', !canRetry);
+  document.getElementById('searchEmpty').classList.remove('hidden');
+  document.getElementById('searchGrid').replaceChildren();
+  document.getElementById('searchCount').textContent = '';
+  const status = document.getElementById('searchStatus');
+  status.textContent = '';
+  status.classList.remove('error');
+}
+
+function playSearchResult(result) {
+  const existing = state.videos.find((video) => video.id === result.id);
+
+  if (existing) {
+    existing.title = result.title || existing.title;
+    existing.uploader = result.uploader || existing.uploader;
+    existing.thumbnail = safeThumb(result.thumbnail || existing.thumbnail, result.id);
+    existing.duration = result.duration || existing.duration || 0;
+    saveState();
+  } else {
+    state.videos.push({
+      id: result.id,
+      title: result.title,
+      uploader: result.uploader,
+      thumbnail: safeThumb(result.thumbnail, result.id),
+      duration: result.duration || 0,
+      addedAt: Date.now()
+    });
+    saveState();
+  }
+
+  render();
+  openVideo(result.id);
+  toast(existing ? 'Abriendo video.' : 'Agregado a tu biblioteca.');
+}
+
+async function runSearch(rawQuery) {
+  const query = rawQuery.trim();
+  if (!query) {
+    switchView('home');
+    return;
+  }
+
+  const token = ++searchToken;
+  switchView('search');
+  document.getElementById('searchTitle').textContent = 'Resultados';
+  document.getElementById('searchQueryLabel').textContent = `Para “${query}”`;
+  document.getElementById('searchCount').textContent = '';
+  document.getElementById('searchStatus').textContent = 'Buscando...';
+  document.getElementById('searchStatus').classList.remove('error');
+  document.getElementById('searchGrid').replaceChildren();
+  document.getElementById('searchEmpty').classList.add('hidden');
+  document.getElementById('retrySearchBtn').classList.add('hidden');
+
+  try {
+    const results = await searchYouTube(query);
+    if (token !== searchToken) return;
+    if (!results.length) {
+      showSearchEmpty('Sin resultados', 'Probá con otro término.', false);
+      return;
+    }
+    renderSearchResults(results);
+  } catch (error) {
+    if (token !== searchToken) return;
+    showSearchEmpty('No pude buscar', 'El servicio de búsqueda no respondió. Probá otra vez.', true);
+    document.getElementById('searchStatus').textContent = 'No pude completar la búsqueda.';
+    document.getElementById('searchStatus').classList.add('error');
   }
 }
 
@@ -1223,6 +1403,7 @@ function switchView(name) {
   const views = {
     home: document.getElementById('view-home'),
     library: document.getElementById('view-library'),
+    search: document.getElementById('view-search'),
     watch: document.getElementById('view-watch'),
     playlist: document.getElementById('view-playlist')
   };
@@ -1267,8 +1448,26 @@ function init() {
   document.getElementById('addBtn').addEventListener('click', openAddModal);
   document.getElementById('newPlaylistBtn').addEventListener('click', () => openPlaylistModal(false));
   document.getElementById('searchInput').addEventListener('input', () => {
-    renderHome();
-    renderLibrary();
+    const value = document.getElementById('searchInput').value.trim();
+    clearTimeout(searchTimer);
+    if (!value) {
+      switchView('home');
+      return;
+    }
+    if (value.length < 2) return;
+    searchTimer = setTimeout(() => runSearch(value), 400);
+  });
+
+  document.getElementById('searchInput').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      clearTimeout(searchTimer);
+      runSearch(document.getElementById('searchInput').value);
+    }
+  });
+
+  document.getElementById('retrySearchBtn').addEventListener('click', () => {
+    runSearch(document.getElementById('searchInput').value);
   });
 
   document.querySelectorAll('.nav-item').forEach((button) => {
