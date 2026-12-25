@@ -246,6 +246,9 @@
   </div>
 
   <div id="miniPlayer" class="mini-player hidden">
+    <button id="miniMenuBtn" class="icon-btn mini-menu" type="button" aria-label="Abrir lista de reproducción">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
     <div class="mini-player-frame">
       <div id="player" class="player"></div>
       <div id="miniFallback" class="mini-fallback hidden">No se pudo reproducir</div>
@@ -275,6 +278,21 @@
       <div id="queueList" class="queue-list"></div>
       <div class="modal-actions">
         <button id="clearQueueBtn" class="btn btn-danger" type="button">Vaciar cola</button>
+        <button class="btn" type="button" data-close-modal>Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="playlistPanel" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="playlistPanelTitle">
+    <div class="modal-card playlist-panel">
+      <div class="modal-head">
+        <h2 id="playlistPanelTitle">Lista de reproducción</h2>
+        <button class="icon-btn" type="button" data-close-modal aria-label="Cerrar">×</button>
+      </div>
+      <div id="playlistTrackList" class="playlist-track-list"></div>
+      <p id="playlistEmpty" class="side-empty hidden">Sacá un video para armar la lista.</p>
+      <div class="modal-actions">
+        <button id="savePlaylistBtn" class="btn btn-primary" type="button">Guardar lista</button>
         <button class="btn" type="button" data-close-modal>Cerrar</button>
       </div>
     </div>
