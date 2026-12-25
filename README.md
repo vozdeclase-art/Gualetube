@@ -1,21 +1,19 @@
 # Gualetube
 
-Una interfaz tipo YouTube que corre en GitHub Pages y guarda todo en el navegador: biblioteca, playlists y reproducción con el reproductor oficial de YouTube.
+Una interfaz mínima tipo buscador que corre en GitHub Pages y guarda todo en el navegador. La pantalla muestra el buscador y un reproductor pequeño con cola; no hay navegación a biblioteca ni playlists en la interfaz.
 
 No hay cuenta, servidor ni base de datos. La información vive en `localStorage` del dispositivo/navegador donde la usás.
 
 ## Qué hace
 
-- Agregar videos por enlace (`watch?v=`, `youtu.be/`, Shorts, embed) o pegando el ID de 11 caracteres.
-- Traer título, canal y miniatura con la API oEmbed de noEmbed; si no llega, el video queda igualmente agregado con un nombre provisional.
-- Crear playlists, agregar/quitar videos, reordenar con las flechas y eliminarlos.
-- Buscar videos de YouTube como en la web: escribís y obtené hasta 20 resultados; al tocar uno se reproduce y se agrega a tu biblioteca.
-- Reproducir con el iframe player de YouTube, automático, anterior/siguiente, repetir y aleatorio.
-- Guardar la playlist y el video actual en `localStorage`.
+- Buscar videos de YouTube como en la web: escribís y obtené hasta 20 resultados; la primera página se muestra en cuanto llega y la segunda se completa después.
+- Si no está sonando nada, tocar un resultado lo reproduce. Si ya está sonando, tocar un resultado lo agrega a la cola y el video actual sigue sonando.
+- Reproductor pequeño abajo con play/pausa, anterior/siguiente y botón de cola. La cola se abre desde ahí y permite tocar o quitar videos siguientes.
+- Guardar la biblioteca y las playlists en `localStorage`. La interfaz muestra solo buscador y cola; biblioteca/playlists quedan guardadas para uso interno.
 
 ## Buscador
 
-El buscador de la barra superior busca en YouTube, no dentro de la biblioteca. Devuelve hasta 20 resultados y al tocar uno lo reproduce y lo agrega a tu biblioteca (para poder usarlo en playlists).
+El buscador de la barra superior busca en YouTube, no dentro de la biblioteca. Devuelve hasta 20 resultados: primero llega la página 1 y se muestra enseguida; la página 2 se busca después y completa la lista. Al tocar un resultado, si no hay nada sonando lo reproduce; si ya está sonando, lo agrega a la cola.
 
 La búsqueda usa una instancia pública de Invidious a través de un proxy CORS, porque GitHub Pages es estático y no puede llamar directamente a la API de YouTube. Si el servicio no responde, se muestra un error y podés reintentar; la biblioteca y las playlists siguen funcionando. La reproducción siempre usa el reproductor oficial de YouTube, no un proxy de video.
 
