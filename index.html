@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f0f0f" />
+  <title>Gualetube</title>
+  <meta name="description" content="Tu biblioteca personal de YouTube con playlists. Todo se guarda en tu navegador." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <button id="menuBtn" class="icon-btn menu-btn" aria-label="Abrir menú">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+
+      <button id="homeBtn" class="logo" type="button" aria-label="Gualetube, Inicio">
+        <span class="logo-mark" aria-hidden="true">▶</span>
+        <span class="logo-text">Gualetube</span>
+      </button>
+
+      <div class="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="searchInput" type="search" placeholder="Buscar en tu biblioteca" autocomplete="off" aria-label="Buscar en tu biblioteca" />
+      </div>
+
+      <button id="addBtn" class="btn btn-primary btn-add" type="button">
+        <span aria-hidden="true">+</span> Agregar
+      </button>
+    </header>
+
+    <div class="layout">
+      <div id="scrim" class="scrim hidden"></div>
+
+      <aside id="sidebar" class="sidebar">
+        <nav class="nav" aria-label="Principal">
+          <button class="nav-item is-active" type="button" data-view="home">
+            <span class="nav-ico" aria-hidden="true">⌂</span> Inicio
+          </button>
+          <button class="nav-item" type="button" data-view="library">
+            <span class="nav-ico" aria-hidden="true">▤</span> Biblioteca
+          </button>
+        </nav>
+
+        <div class="sidebar-head">
+          <span>Mis playlists</span>
+          <button id="newPlaylistBtn" class="icon-btn" type="button" aria-label="Nueva playlist">+</button>
+        </div>
+        <div id="playlistList" class="playlist-list"></div>
+
+        <div class="sidebar-bottom">
+          <label class="switch-row" for="bgToggle">
+            <input type="checkbox" id="bgToggle" />
+            <span class="switch" aria-hidden="true"></span>
+            <span class="switch-text">
+              <strong>Mantener sonando</strong>
+              <small>Intento de seguir con la pantalla apagada</small>
+            </span>
+          </label>
+          <p id="bgStatus" class="bg-status">Activo</p>
+        </div>
+      </aside>
+
+      <main class="content">
+        <section id="view-home" class="view">
+          <div class="hero">
+            <div class="hero-copy">
+              <p class="eyebrow">Tu cine, en tu navegador</p>
+              <h1>Todo lo que quieras ver,<br />ordenado y a un clic.</h1>
+              <p class="muted">Agregá videos de YouTube por enlace, armá playlists y tocá play. La lista vive en este dispositivo (localStorage).</p>
+              <div class="hero-actions">
+                <button class="btn btn-primary" type="button" data-add>Agregar video</button>
+                <button class="btn" type="button" data-open-playlist>Crear playlist</button>
+              </div>
+            </div>
+            <div class="hero-card" aria-hidden="true">
+              <div class="play-big">▶</div>
+              <div>
+                <strong>Sin cuenta y sin servidores</strong>
+                <span>Tu biblioteca queda en este navegador.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-head">
+            <h2>Biblioteca</h2>
+            <span id="libraryCount" class="pill">0 videos</span>
+          </div>
+          <div id="videoGrid" class="video-grid"></div>
+
+          <div id="emptyState" class="empty hidden">
+            <strong>Tu biblioteca está vacía</strong>
+            <p>Pegá un enlace de YouTube (watch, youtu.be o Shorts) y agregalo.</p>
+            <button class="btn btn-primary" type="button" data-add>Agregar el primer video</button>
+          </div>
+        </section>
+
+        <section id="view-library" class="view hidden">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">Biblioteca</p>
+              <h1>Todos los videos</h1>
+            </div>
+            <button class="btn btn-primary" type="button" data-add>Agregar video</button>
+          </div>
+          <div id="libraryGrid" class="video-grid"></div>
+        </section>
+
+        <section id="view-watch" class="view hidden">
+          <div class="watch-grid">
+            <div class="watch-main">
+              <div class="player-shell">
+                <div id="player" class="player"></div>
+                <div id="playerFallback" class="player-fallback hidden">
+                  <p id="fallbackText">Cargando reproductor...</p>
+                </div>
+              </div>
+
+              <div class="watch-info">
+                <h1 id="watchTitle"></h1>
+                <div class="watch-meta">
+                  <span id="watchChannel"></span>
+                  <span id="watchCount"></span>
+                </div>
+                <div class="watch-actions">
+                  <button id="prevBtn" class="btn btn-round" type="button" aria-label="Video anterior">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h2v14H7zM20 5v14L9.5 12z"/></svg>
+                  </button>
+                  <button id="playPauseBtn" class="btn btn-play" type="button" aria-label="Reproducir">▶</button>
+                  <button id="nextBtn" class="btn btn-round" type="button" aria-label="Siguiente video">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15 5h2v14h-2zM4 5l10.5 7L4 19z"/></svg>
+                  </button>
+                  <button id="loopBtn" class="btn" type="button" aria-pressed="false">Repetir</button>
+                  <button id="shuffleBtn" class="btn" type="button" aria-pressed="false">Aleatorio</button>
+                  <span class="spacer"></span>
+                  <button id="saveBtn" class="btn" type="button">Guardar en playlist</button>
+                  <a id="openYtBtn" class="btn" href="#" target="_blank" rel="noreferrer">Abrir en YouTube</a>
+                </div>
+                <div id="watchDesc" class="desc"></div>
+              </div>
+
+              <div class="up-next">
+                <div class="section-head">
+                  <h2>Siguiente</h2>
+                  <span id="upNextCount" class="pill"></span>
+                </div>
+                <div id="upNextList" class="small-list"></div>
+              </div>
+            </div>
+
+            <aside class="watch-side">
+              <div class="side-card">
+                <h2>Reproduciendo</h2>
+                <div id="nowPlaying" class="now-playing"></div>
+              </div>
+              <div class="side-card">
+                <h2>Playlists</h2>
+                <div id="sidePlaylists"></div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section id="view-playlist" class="view hidden">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">Playlist</p>
+              <h1 id="plTitle"></h1>
+              <p id="plMeta" class="muted"></p>
+            </div>
+            <div class="head-actions">
+              <button id="plPlayBtn" class="btn btn-primary" type="button">Reproducir</button>
+              <button id="plDeleteBtn" class="btn btn-danger" type="button">Eliminar</button>
+            </div>
+          </div>
+          <div id="plItems" class="pl-items"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="addModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="addTitle">Agregar video</h2>
+        <button class="icon-btn" type="button" data-close-modal aria-label="Cerrar">×</button>
+      </div>
+      <label class="field-label" for="videoUrl">Enlace o ID de YouTube</label>
+      <input id="videoUrl" class="text-input" type="text" placeholder="https://youtu.be/..." autocomplete="off" />
+      <label class="field-label" for="playlistSelect">Agregar a playlist (opcional)</label>
+      <select id="playlistSelect" class="text-input">
+        <option value="">Sin playlist</option>
+      </select>
+      <div id="addStatus" class="status" role="status"></div>
+      <div class="modal-actions">
+        <button class="btn" type="button" data-close-modal>Cancelar</button>
+        <button id="confirmAdd" class="btn btn-primary" type="button">Agregar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="playlistModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="plModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="plModalTitle">Nueva playlist</h2>
+        <button class="icon-btn" type="button" data-close-modal aria-label="Cerrar">×</button>
+      </div>
+      <label class="field-label" for="playlistName">Nombre</label>
+      <input id="playlistName" class="text-input" type="text" placeholder="Mi playlist" autocomplete="off" />
+      <div id="playlistStatus" class="status" role="status"></div>
+      <div class="modal-actions">
+        <button class="btn" type="button" data-close-modal>Cancelar</button>
+        <button id="confirmPlaylist" class="btn btn-primary" type="button">Crear</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="saveModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="saveTitle">Guardar en playlist</h2>
+        <button class="icon-btn" type="button" data-close-modal aria-label="Cerrar">×</button>
+      </div>
+      <div id="savePlaylists" class="save-list"></div>
+      <div class="modal-actions">
+        <button id="saveNewPlaylist" class="btn" type="button">Nueva playlist</button>
+        <button class="btn" type="button" data-close-modal>Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
