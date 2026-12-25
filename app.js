@@ -231,7 +231,7 @@ function renderHome() {
     const strong = empty.querySelector('strong');
     const copy = empty.querySelector('p');
     strong.textContent = 'Tu biblioteca está vacía';
-    copy.textContent = 'Buscá videos de YouTube o agregá el primero por enlace.';
+    copy.textContent = 'Agregá el primero por enlace.';
   } else {
     empty.classList.add('hidden');
   }
@@ -1000,7 +1000,7 @@ async function handleAdd() {
 
   const playlistId = document.getElementById('playlistSelect').value;
   status.className = 'status';
-  status.textContent = 'Buscando el video...';
+  status.textContent = 'Consultando el video...';
 
   try {
     await addVideo(input, playlistId);
@@ -1132,7 +1132,7 @@ async function fetchInvidiousJson(url, timeoutMs) {
     const end = text.lastIndexOf(']');
     if (start !== -1 && end > start) return JSON.parse(text.slice(start, end + 1));
 
-    throw new Error('No se encontró el JSON de búsqueda');
+    throw new Error('No se encontró la respuesta');
   } finally {
     clearTimeout(timer);
   }
@@ -1168,7 +1168,7 @@ async function fetchInvidiousPage(instance, query, page) {
     }
   }
 
-  throw lastError || new Error('No se pudo buscar');
+  throw lastError || new Error('No se pudo consultar');
 }
 
 async function searchYouTubePage(query, page) {
@@ -1183,7 +1183,7 @@ async function searchYouTubePage(query, page) {
     }
   }
 
-  throw new Error(errors[0] || 'No se pudo buscar');
+  throw new Error(errors[0] || 'No se pudo consultar');
 }
 
 function mergeSearchResults(firstPage, secondPage) {
@@ -1215,7 +1215,7 @@ async function searchYouTube(query) {
     }
   }
 
-  throw new Error(errors[0] || 'No se pudo buscar');
+  throw new Error(errors[0] || 'No se pudo consultar');
 }
 
 function makeSearchResultCard(result) {
@@ -1244,8 +1244,7 @@ function renderSearchResults(results) {
   const grid = document.getElementById('searchGrid');
   if (!grid) return;
   grid.replaceChildren(...results.map(makeSearchResultCard));
-  document.getElementById('searchCount').textContent =
-    `${results.length} ${results.length === 1 ? 'resultado' : 'resultados'}`;
+  document.getElementById('searchCount').textContent = String(results.length);
   document.getElementById('searchStatus').textContent = '';
   document.getElementById('searchStatus').classList.remove('error');
   document.getElementById('searchEmpty').classList.add('hidden');
@@ -1266,9 +1265,9 @@ function showSearchEmpty(title, copy, canRetry) {
 
 function showSearchIdle() {
   switchView('search');
-  document.getElementById('searchTitle').textContent = 'Buscar';
+  document.getElementById('searchTitle').textContent = 'Videos';
   document.getElementById('searchQueryLabel').textContent = '';
-  showSearchEmpty('Busca algo', 'Escribí un nombre de video y aparecen resultados.', false);
+  showSearchEmpty('Escribí un nombre', 'Escribí un nombre de video.', false);
   renderQueueUI();
 }
 
@@ -1293,8 +1292,8 @@ function renderQueueUI() {
     const upcoming = playContext.queue.slice(playContext.index + 1);
     document.getElementById('queueCount').textContent = String(upcoming.length);
     document.getElementById('searchHint').textContent = isPlaying
-      ? 'Sonando: tocá un resultado para agregar a la cola.'
-      : 'Tocá un resultado para reproducir.';
+      ? 'Sonando: tocá para agregar a la cola.'
+      : 'Tocá para reproducir.';
   }
 
   const queueModal = document.getElementById('queueModal');
@@ -1590,10 +1589,10 @@ async function runSearch(rawQuery) {
 
   const token = ++searchToken;
   switchView('search');
-  document.getElementById('searchTitle').textContent = 'Resultados';
-  document.getElementById('searchQueryLabel').textContent = `Para “${query}”`;
+  document.getElementById('searchTitle').textContent = 'Videos';
+  document.getElementById('searchQueryLabel').textContent = '';
   document.getElementById('searchCount').textContent = '';
-  document.getElementById('searchStatus').textContent = 'Buscando...';
+  document.getElementById('searchStatus').textContent = 'Consultando...';
   document.getElementById('searchStatus').classList.remove('error');
   document.getElementById('searchGrid').replaceChildren();
   document.getElementById('searchEmpty').classList.add('hidden');
@@ -1604,7 +1603,7 @@ async function runSearch(rawQuery) {
     if (token !== searchToken) return;
 
     if (!firstPage.length) {
-      showSearchEmpty('Sin resultados', 'Probá con otro término.', false);
+      showSearchEmpty('No hay nada', 'Probá con otro término.', false);
       return;
     }
 
@@ -1621,8 +1620,8 @@ async function runSearch(rawQuery) {
     }
   } catch (error) {
     if (token !== searchToken) return;
-    showSearchEmpty('No pude buscar', 'El servicio de búsqueda no respondió. Probá otra vez.', true);
-    document.getElementById('searchStatus').textContent = 'No pude completar la búsqueda.';
+    showSearchEmpty('No pude consultar', 'El servicio no respondió. Probá otra vez.', true);
+    document.getElementById('searchStatus').textContent = 'No pude completar la consulta.';
     document.getElementById('searchStatus').classList.add('error');
   }
 }
