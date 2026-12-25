@@ -22,7 +22,7 @@
 
       <div class="search">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="searchInput" type="search" placeholder="Buscar en tu biblioteca" autocomplete="off" aria-label="Buscar en tu biblioteca" />
+        <input id="searchInput" type="search" placeholder="Buscar videos de YouTube" autocomplete="off" aria-label="Buscar videos de YouTube" />
       </div>
 
       <button id="addBtn" class="btn btn-primary btn-add" type="button">
@@ -105,6 +105,24 @@
             <button class="btn btn-primary" type="button" data-add>Agregar video</button>
           </div>
           <div id="libraryGrid" class="video-grid"></div>
+        </section>
+
+        <section id="view-search" class="view hidden">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">Búsqueda</p>
+              <h1 id="searchTitle">Resultados</h1>
+              <p id="searchQueryLabel" class="muted"></p>
+            </div>
+            <span id="searchCount" class="pill"></span>
+          </div>
+          <div id="searchStatus" class="search-status" role="status" aria-live="polite"></div>
+          <div id="searchGrid" class="video-grid"></div>
+          <div id="searchEmpty" class="empty hidden">
+            <strong id="searchEmptyTitle">Sin resultados</strong>
+            <p id="searchEmptyText">Probá con otro término.</p>
+            <button id="retrySearchBtn" class="btn btn-primary hidden" type="button">Reintentar búsqueda</button>
+          </div>
         </section>
 
         <section id="view-watch" class="view hidden">
