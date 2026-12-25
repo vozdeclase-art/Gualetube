@@ -1070,26 +1070,6 @@ function fmtDuration(totalSeconds) {
   return `${minutes}:${String(secs).padStart(2, '0')}`;
 }
 
-async function fetchJson(url, timeoutMs) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs || 12000);
-  try {
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: { Accept: 'application/json' }
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const text = await response.text();
-    try {
-      return JSON.parse(text);
-    } catch (error) {
-      throw new Error('La respuesta no era JSON');
-    }
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 function normalizeInvidiousResult(item) {
   const id = item.videoId;
   return {
@@ -1101,17 +1081,53 @@ function normalizeInvidiousResult(item) {
   };
 }
 
+async function fetchInvidiousJson(url, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs || 20000);
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' }
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+    const text = (await response.text()).trim();
+    try {
+      const parsed = JSON.parse(text);
+      if (Array.isArray(parsed)) return parsed;
+      if (parsed.items || parsed.results) return parsed.items || parsed.results;
+      if (parsed.data && typeof parsed.data.content === 'string') {
+        const content = parsed.data.content.trim();
+        if (content.startsWith('[')) return JSON.parse(content);
+        if (content.startsWith('{')) return JSON.parse(content);
+      }
+      if (parsed.data && Array.isArray(parsed.data.items)) return parsed.data.items;
+    } catch (error) {
+      // Puede ser Markdown con JSON incrustado; se intenta abajo.
+    }
+
+    const start = text.indexOf('[');
+    const end = text.lastIndexOf(']');
+    if (start !== -1 && end > start) return JSON.parse(text.slice(start, end + 1));
+
+    throw new Error('No se encontró el JSON de búsqueda');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchInvidiousPage(instance, query, page) {
   const endpoint = `${instance}/api/v1/search?q=${encodeURIComponent(query)}&page=${page}`;
-  const urls = [
-    `${ALLORIGINS_PROXY}${encodeURIComponent(endpoint)}`,
-    endpoint
+  const candidates = [
+    { url: `https://r.jina.ai/${endpoint}`, timeout: 25000 },
+    { url: `${ALLORIGINS_PROXY}${encodeURIComponent(endpoint)}`, timeout: 15000 },
+    { url: endpoint, timeout: 12000 }
   ];
 
   let lastError = null;
-  for (const url of urls) {
+  for (const candidate of candidates) {
     try {
-      const data = await fetchJson(url, 12000);
+      const data = await fetchInvidiousJson(candidate.url, candidate.timeout);
       const raw = Array.isArray(data) ? data : data.items || data.results || [];
       const seen = new Set();
       const videos = [];
