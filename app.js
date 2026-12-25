@@ -1101,36 +1101,64 @@ function normalizeInvidiousResult(item) {
   };
 }
 
+async function fetchInvidiousPage(instance, query, page) {
+  const endpoint = `${instance}/api/v1/search?q=${encodeURIComponent(query)}&page=${page}`;
+  const urls = [
+    `${ALLORIGINS_PROXY}${encodeURIComponent(endpoint)}`,
+    endpoint
+  ];
+
+  let lastError = null;
+  for (const url of urls) {
+    try {
+      const data = await fetchJson(url, 12000);
+      const raw = Array.isArray(data) ? data : data.items || data.results || [];
+      const seen = new Set();
+      const videos = [];
+
+      for (const item of raw) {
+        if (!item || item.type !== 'video' || !item.videoId || seen.has(item.videoId)) {
+          continue;
+        }
+        seen.add(item.videoId);
+        videos.push(normalizeInvidiousResult(item));
+        if (videos.length === 20) break;
+      }
+      return videos;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError || new Error('No se pudo buscar');
+}
+
 async function searchYouTube(query) {
   const errors = [];
 
   for (const instance of INVIDIOUS_INSTANCES) {
-    const endpoint = `${instance}/api/v1/search?q=${encodeURIComponent(query)}&page=1`;
-    const urls = [
-      `${ALLORIGINS_PROXY}${encodeURIComponent(endpoint)}`,
-      endpoint
-    ];
+    try {
+      const firstPage = await fetchInvidiousPage(instance, query, 1);
+      const seen = new Set(firstPage.map((video) => video.id));
+      const videos = [...firstPage];
 
-    for (const url of urls) {
-      try {
-        const data = await fetchJson(url, 12000);
-        const raw = Array.isArray(data) ? data : data.items || data.results || [];
-        const seen = new Set();
-        const videos = [];
-
-        for (const item of raw) {
-          if (!item || item.type !== 'video' || !item.videoId || seen.has(item.videoId)) {
-            continue;
+      if (videos.length < 20) {
+        try {
+          const secondPage = await fetchInvidiousPage(instance, query, 2);
+          for (const video of secondPage) {
+            if (seen.has(video.id)) continue;
+            seen.add(video.id);
+            videos.push(video);
+            if (videos.length === 20) break;
           }
-          seen.add(item.videoId);
-          videos.push(normalizeInvidiousResult(item));
-          if (videos.length === 20) break;
+        } catch (error) {
+          // La segunda página es opcional para completar los 20.
         }
-
-        if (videos.length) return videos;
-      } catch (error) {
-        errors.push(error.message);
       }
+
+      if (videos.length) return videos.slice(0, 20);
+    } catch (error) {
+      errors.push(error.message);
     }
   }
 
