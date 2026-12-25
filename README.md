@@ -1,15 +1,17 @@
 # Gualetube
 
-Una interfaz mínima tipo buscador que corre en GitHub Pages y guarda todo en el navegador. La pantalla muestra el buscador y un reproductor pequeño con cola; no hay navegación a biblioteca ni playlists en la interfaz.
+Una interfaz mínima tipo buscador que corre en GitHub Pages y guarda todo en el navegador. La pantalla muestra el buscador, un reproductor pequeño arriba y la lista de reproducción actual (abrible con el menú); no se navega a biblioteca ni playlists completas.
 
 No hay cuenta, servidor ni base de datos. La información vive en `localStorage` del dispositivo/navegador donde la usás.
 
 ## Qué hace
 
 - Buscar videos de YouTube como en la web: escribís y obtené hasta 20 resultados; la primera página se muestra en cuanto llega y la segunda se completa después.
-- Si no está sonando nada, tocar un resultado lo reproduce. Si ya está sonando, tocar un resultado lo agrega a la cola y el video actual sigue sonando.
-- Reproductor pequeño abajo con play/pausa, anterior/siguiente y botón de cola. La cola se abre desde ahí y permite tocar o quitar videos siguientes.
-- Guardar la biblioteca y las playlists en `localStorage`. La interfaz muestra solo buscador y cola; biblioteca/playlists quedan guardadas para uso interno.
+- Si no está sonando nada, tocar un resultado lo reproduce. Si ya está sonando, tocar un resultado lo agrega a la cola y el video actual sigue.
+- El menú (arriba a la izquierda, o dentro del reproductor cuando hay video) abre la lista de reproducción. Podés arrastrar las pistas con el botón presionado para reordenarlas y usar “Guardar lista” para guardar el orden como “Mi lista”.
+- El reproductor pequeño está arriba, no abajo, y el buscador es grande (el doble de tamaño).
+- Reproductor pequeño con play/pausa, anterior/siguiente y botón de cola. La cola se abre desde ahí y permite tocar o quitar videos siguientes.
+- Guardar la biblioteca y las playlists en `localStorage`. La interfaz muestra buscador, reproductor y la lista actual; biblioteca/playlists completas quedan guardadas para uso interno.
 
 ## Buscador
 
