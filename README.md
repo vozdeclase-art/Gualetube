@@ -8,7 +8,7 @@ No hay cuenta, servidor ni base de datos. La información vive en `localStorage`
 
 - Buscar videos de YouTube como en la web: escribís y obtené hasta 20 resultados; la primera página se muestra en cuanto llega y la segunda se completa después.
 - Si no está sonando nada, tocar un resultado lo reproduce. Si ya está sonando, tocar un resultado lo agrega a la cola y el video actual sigue.
-- El menú (arriba a la izquierda, o dentro del reproductor cuando hay video) abre la lista de reproducción. Podés arrastrar las pistas con el botón presionado para reordenarlas y usar “Guardar lista” para guardar el orden como “Mi lista”.
+- El menú (arriba a la izquierda, o dentro del reproductor cuando hay video) abre la lista de reproducción. Podés arrastrar las pistas con el botón presionado (mouse o ded) para reordenarlas y usar “Guardar lista” para guardar el orden como “Mi lista”.
 - El reproductor pequeño está arriba, no abajo, y el buscador es grande (el doble de tamaño).
 - Reproductor pequeño con play/pausa, anterior/siguiente y botón de cola. La cola se abre desde ahí y permite tocar o quitar videos siguientes.
 - Guardar la biblioteca y las playlists en `localStorage`. La interfaz muestra buscador, reproductor y la lista actual; biblioteca/playlists completas quedan guardadas para uso interno.
