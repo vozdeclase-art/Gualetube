@@ -9,9 +9,15 @@ No hay cuenta, servidor ni base de datos. La información vive en `localStorage`
 - Agregar videos por enlace (`watch?v=`, `youtu.be/`, Shorts, embed) o pegando el ID de 11 caracteres.
 - Traer título, canal y miniatura con la API oEmbed de noEmbed; si no llega, el video queda igualmente agregado con un nombre provisional.
 - Crear playlists, agregar/quitar videos, reordenar con las flechas y eliminarlos.
-- Buscar dentro de tu biblioteca.
+- Buscar videos de YouTube como en la web: escribís y obtené hasta 20 resultados; al tocar uno se reproduce y se agrega a tu biblioteca.
 - Reproducir con el iframe player de YouTube, automático, anterior/siguiente, repetir y aleatorio.
 - Guardar la playlist y el video actual en `localStorage`.
+
+## Buscador
+
+El buscador de la barra superior busca en YouTube, no dentro de la biblioteca. Devuelve hasta 20 resultados y al tocar uno lo reproduce y lo agrega a tu biblioteca (para poder usarlo en playlists).
+
+La búsqueda usa una instancia pública de Invidious a través de un proxy CORS, porque GitHub Pages es estático y no puede llamar directamente a la API de YouTube. Si el servicio no responde, se muestra un error y podés reintentar; la biblioteca y las playlists siguen funcionando. La reproducción siempre usa el reproductor oficial de YouTube, no un proxy de video.
 
 ## Pantalla apagada
 
